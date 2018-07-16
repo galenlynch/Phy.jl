@@ -5,5 +5,7 @@ else
     using Test
 end
 
-# write your own tests here
-@test 1 == 2
+readdir = "/home/glynch/Documents/Analysis/kilosort/results/"
+
+good_ids, good_best_channel, good_times, good_ampls,
+mua_ids, mua_best_channel, mua_times, mua_ampls = get_sp_time_best_ampl_by_level(readdir)
