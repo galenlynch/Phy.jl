@@ -62,22 +62,26 @@ function read_params(dirstr::AbstractString)
 end
 
 function read_spiketimes(dirstr::AbstractString)
-    squeeze(npzread(joinpath(dirstr, "spike_times.npy")), 2)
+    squeeze(npzread(joinpath(dirstr, "spike_times.npy")), 2)::Vector{UInt64}
 end
-            
+
 function read_cluster_ids(dirstr::AbstractString)
-    npzread(joinpath(dirstr, "spike_clusters.npy"))
+    npzread(joinpath(dirstr, "spike_clusters.npy"))::Vector{Int32}
 end
 
 function read_cluster_waveforms(dirstr::AbstractString)
-    npzread(joinpath(dirstr, "templates.npy"))
+    npzread(joinpath(dirstr, "templates.npy"))::Array{Float32, 3}
 end
 
 function read_spike_ampl(dirstr::AbstractString)
-    squeeze(npzread(joinpath(dirstr, "amplitudes.npy")), 2)
+    squeeze(npzread(joinpath(dirstr, "amplitudes.npy")), 2)::Vector{Float64}
 end
 
 function read_cluster_groups(dirstr::AbstractString)
     abspath = joinpath(dirstr, "cluster_groups.csv")
-    CSV.read(abspath, delim = '\t')
+    CSV.read(abspath, delim = '\t')::DataFrame
+end
+
+function read_ch_map(dirstr::AbstractString)
+    npzread(joinpath(dirstr, "channel_map.npy"))
 end
