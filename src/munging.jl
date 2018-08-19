@@ -5,9 +5,13 @@ function get_sp_time_best_ampl_by_level(searchdir::AbstractString)
     sp_ampls = read_spike_ampl(searchdir)
     wavs = read_cluster_waveforms(searchdir)
     params = read_params(searchdir)
-    get_sp_time_best_ampl_by_level(
-        cluster_groups, sp_ids, sp_times, sp_ampls, wavs, params.sample_rate
-    )
+    if params == nothing
+        return nothing
+    else
+        return get_sp_time_best_ampl_by_level(
+            cluster_groups, sp_ids, sp_times, sp_ampls, wavs, params.sample_rate
+        )
+    end
 end
 
 function get_sp_time_best_ampl_by_level(
@@ -43,8 +47,8 @@ function get_sp_time_ampl_group(
 ) where {A<:Number, B<:Number, T<:Number}
     S = div_type(T)
     nid = length(target_ids)
-    times = Vector{Vector{S}}(nid)
-    ampls = Vector{Vector{promote_type(A, B)}}(nid)
+    @compat times = Vector{Vector{S}}(undef, nid)
+    @compat ampls = Vector{Vector{promote_type(A, B)}}(undef, nid)
     for (i, id) in enumerate(target_ids)
         times[i], ampls[i] = sp_time_ampl(
             id, sp_ids, sp_times, sp_ampl, cluster_ampl[i], sample_rate
@@ -93,16 +97,18 @@ end
 
 function all_templ_max_ampl_ch(templates::AbstractArray{T, 3}) where T
     nt = size(templates, 1)
-    ampls = Vector{T}(nt)
-    chs = Vector{Int}(nt)
+    @compat ampls = Vector{T}(undef, nt)
+    @compat chs = Vector{Int}(undef, nt)
     for tno = 1:nt
-        ampls[tno], chs[tno] = templ_max_ampl_ch(view(templates, tno, :, :))
+        a, c = templ_max_ampl_ch(view(templates, tno, :, :))
+        ampls[tno], chs[tno] = a, c
     end
     ampls, chs
 end
 
 function templ_max_ampl_ch(template::AbstractMatrix)
-    ampls = maximum(template, 1) - minimum(template, 1) # ampl for each channel
-    max_ch = indmax(ampls)
+    ampls = Compat.maximum(template, dims = 1) -
+        Compat.minimum(template, dims = 1) # ampl for each channel
+    max_ch = argmax(dropdims(ampls, dims = 1))
     ampls[max_ch], max_ch # best amplitude, and corresponding channel
 end

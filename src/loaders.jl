@@ -21,7 +21,7 @@ end
 
 "read params.py file, return PhyParams struct, or missing if failed to parse file"
 function read_params(io::IOStream)
-    str_els = Vector{String}(6)
+    @compat str_els = Vector{String}(undef, 6)
 
     # Read lines from file, extracting assignment values
     elcnt = 0
@@ -29,7 +29,7 @@ function read_params(io::IOStream)
         tmpstr = readline(io)
         m = match(statement_r, tmpstr)
         if m == nothing # Failed to match regexp
-            return missing
+            return nothing
         else
             elcnt += 1
             str_els[elcnt] = String(m.captures[2])
@@ -62,7 +62,7 @@ function read_params(dirstr::AbstractString)
 end
 
 function read_spiketimes(dirstr::AbstractString)
-    squeeze(npzread(joinpath(dirstr, "spike_times.npy")), 2)::Vector{UInt64}
+    dropdims(npzread(joinpath(dirstr, "spike_times.npy")), dims = 2)::Vector{UInt64}
 end
 
 function read_cluster_ids(dirstr::AbstractString)
@@ -74,7 +74,7 @@ function read_cluster_waveforms(dirstr::AbstractString)
 end
 
 function read_spike_ampl(dirstr::AbstractString)
-    squeeze(npzread(joinpath(dirstr, "amplitudes.npy")), 2)::Vector{Float64}
+    dropdims(npzread(joinpath(dirstr, "amplitudes.npy")), dims = 2)::Vector{Float64}
 end
 
 function read_cluster_groups(dirstr::AbstractString)

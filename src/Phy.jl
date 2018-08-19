@@ -1,7 +1,17 @@
 __precompile__()
 module Phy
 
-using NPZ, CSV, Missings, DataFrames, GLUtilities
+using Compat, NPZ, CSV, Missings, DataFrames, GLUtilities
+
+@static if VERSION >= v"0.7.0-DEV.2575"
+else
+    dropdims(
+        X;
+        dims = throw(
+            UndefKeywordError("dropdims: keyword argument dims not assigned")
+        )
+    ) = squeeze(X, dims)
+end
 
 export
     # Types
