@@ -16,6 +16,7 @@ end
 export
     # Types
     PhyParams,
+    SpikeSet,
 
     # Functions
     cluster_ids_all_levels,
@@ -27,6 +28,7 @@ export
     read_spike_ampl,
     read_spiketimes,
     read_cluster_groups,
+    read_ch_map,
     spike_time_channels
 
 include("loaders.jl")

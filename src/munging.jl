@@ -1,6 +1,7 @@
 function get_sp_time_best_ampl_by_level(searchdir::AbstractString)
     cluster_groups = read_cluster_groups(searchdir)
-    sp_ids = read_cluster_ids(searchdir)
+    sp_templ_ids = read_spike_templates(searchdir)
+    cluster_ids = read_cluster_ids(searchdir)
     sp_times = read_spiketimes(searchdir)
     sp_ampls = read_spike_ampl(searchdir)
     wavs = read_cluster_waveforms(searchdir)
@@ -9,14 +10,28 @@ function get_sp_time_best_ampl_by_level(searchdir::AbstractString)
         return nothing
     else
         return get_sp_time_best_ampl_by_level(
-            cluster_groups, sp_ids, sp_times, sp_ampls, wavs, params.sample_rate
+            cluster_groups,
+            cluster_ids,
+            sp_templ_ids,
+            sp_times,
+            sp_ampls,
+            wavs,
+            params.sample_rate
         )
     end
 end
 
+struct SpikeSet
+    id::Int
+    times::Vector{Float64}
+    amplitudes::Vector{Float64}
+    spike_channel::Int
+end
+
 function get_sp_time_best_ampl_by_level(
     cluster_groups::DataFrame,
-    sp_ids::AbstractVector{<:Integer},
+    cluster_ids::AbstractVector{<:Integer},
+    sp_templ_ids::AbstractVector{<:Integer},
     sp_times::AbstractVector{<:Integer},
     sp_ampl::AbstractVector{<:Number},
     wavs::AbstractArray{<:Number, 3},
@@ -25,63 +40,100 @@ function get_sp_time_best_ampl_by_level(
     best_ampl, best_ampl_chan = all_templ_max_ampl_ch(wavs)
     good_ids = cluster_ids_by_level(cluster_groups, "good")
     mua_ids = cluster_ids_by_level(cluster_groups, "mua")
-    good_times, good_ampls = get_sp_time_ampl_group(
-        good_ids, sp_ids, sp_times, sp_ampl, best_ampl[good_ids], sample_rate
+    good_spikesets = get_sp_time_ampl_chan_group(
+        good_ids,
+        cluster_ids,
+        sp_templ_ids,
+        sp_times,
+        sp_ampl,
+        best_ampl,
+        best_ampl_chan,
+        sample_rate
     )
-    mua_times, mua_ampls = get_sp_time_ampl_group(
-        mua_ids, sp_ids, sp_times, sp_ampl, best_ampl[mua_ids], sample_rate
+    mua_spikesets = get_sp_time_ampl_chan_group(
+        mua_ids,
+        cluster_ids,
+        sp_templ_ids,
+        sp_times,
+        sp_ampl,
+        best_ampl,
+        best_ampl_chan,
+        sample_rate
     )
-    good_best_channel = best_ampl_chan[good_ids]
-    mua_best_channel = best_ampl_chan[mua_ids]
-    return good_ids, good_best_channel, good_times, good_ampls,
-    mua_ids, mua_best_channel, mua_times, mua_ampls
+    return good_spikesets, mua_spikesets
 end
 
-function get_sp_time_ampl_group(
+function get_sp_time_ampl_chan_group(
     target_ids::AbstractVector,
-    sp_ids::AbstractVector,
+    cluster_ids::AbstractVector,
+    sp_templ_ids::AbstractVector{<:Integer},
     sp_times::AbstractVector,
     sp_ampl::AbstractVector{A},
-    cluster_ampl::AbstractVector{B},
+    templ_best_ampl::AbstractVector{B},
+    templ_best_chan::AbstractVector{C},
     sample_rate::T
-) where {A<:Number, B<:Number, T<:Number}
+) where {A<:Number, B<:Number, C<:Number, T<:Number}
     S = div_type(T)
     nid = length(target_ids)
-    @compat times = Vector{Vector{S}}(undef, nid)
-    @compat ampls = Vector{Vector{promote_type(A, B)}}(undef, nid)
+    @compat spikesets = Vector{SpikeSet}(undef, nid)
     for (i, id) in enumerate(target_ids)
-        times[i], ampls[i] = sp_time_ampl(
-            id, sp_ids, sp_times, sp_ampl, cluster_ampl[i], sample_rate
+        spikesets[i] = sp_time_ampl_chan_cluster(
+            id,
+            cluster_ids,
+            sp_templ_ids,
+            sp_times,
+            sp_ampl,
+            templ_best_ampl,
+            templ_best_chan,
+            sample_rate
         )
     end
-    times, ampls
+    spikesets
 end
 
-function sp_time_ampl(
+function sp_time_ampl_chan_cluster(
     target_id::Integer,
-    sp_ids::AbstractVector,
-    sp_times::AbstractVector,
-    sp_ampl::AbstractVector,
-    cluster_ampl::Number,
-    sample_rate::Number
-)
-    mask = sp_ids .== target_id
-    times = sp_times[mask] / sample_rate
-    ampls = sp_ampl[mask] * cluster_ampl
-    times, ampls
+    cluster_ids::AbstractVector,
+    sp_templ_ids::AbstractVector{<:Integer},
+    sp_times::AbstractVector{R},
+    sp_ampl::AbstractVector{S},
+    templ_best_ampl::AbstractVector{T},
+    templ_best_chan::AbstractVector,
+    sample_rate::Q
+) where {Q, R, S, T}
+    nsp = Compat.mapreduce(Compat.isequal(target_id), +, cluster_ids; init = 0)
+    @compat times = Vector{div_type(Q, R)}(undef, nsp)
+    @compat ampls = Vector{promote_type(S, T)}(undef, nsp)
+    last_best_chan = nothing
+    out_idx = 1
+    for (i, idno) in enumerate(cluster_ids)
+        if idno == target_id
+            times[out_idx] = sp_times[i] / sample_rate
+            ampls[out_idx], best_chan = sp_ampl_chan(
+                i, sp_templ_ids, sp_ampl, templ_best_ampl, templ_best_chan
+            )
+            out_idx += 1
+            if last_best_chan == nothing
+                last_best_chan = best_chan
+            elseif last_best_chan != best_chan
+                error("Best channels aren't the same!")
+            end
+        end
+    end
+    last_best_chan == nothing && error("Channels inconsistent")
+    SpikeSet(target_id, times, ampls, last_best_chan)
 end
 
-function cluster_time_ampl(
-    target::Integer,
-    sp_ids::AbstractVector{<:Integer},
-    sp_times::AbstractVector{<:Integer},
-    sp_ampl::AbstractVector{<:Number},
-    sample_rate::Number
+function sp_ampl_chan(
+    sp_idx::Integer,
+    sp_templ_ids::AbstractVector{<:Integer},
+    sp_ampl::AbstractVector{<:Real},
+    templ_best_ampl::AbstractVector{<:Real},
+    templ_best_chan::AbstractVector{<:Integer}
 )
-    bm = sp_ids .= target
-    times = st[bm] ./ sr
-    ampls = sp_ampl[bm]
-    times, ampls
+    templ_idx = sp_templ_ids[sp_idx] + 1
+    ampl = templ_best_ampl[templ_idx] * sp_ampl[sp_idx]
+    ampl, templ_best_chan[templ_idx]
 end
 
 function cluster_ids_all_levels(df::DataFrame)

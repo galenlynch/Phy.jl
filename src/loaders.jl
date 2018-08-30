@@ -65,6 +65,10 @@ function read_spiketimes(dirstr::AbstractString)
     dropdims(npzread(joinpath(dirstr, "spike_times.npy")), dims = 2)::Vector{UInt64}
 end
 
+function read_spike_templates(dirstr::AbstractString)
+    dropdims(npzread(joinpath(dirstr, "spike_templates.npy")), dims = 2)::Vector{UInt32}
+end
+
 function read_cluster_ids(dirstr::AbstractString)
     npzread(joinpath(dirstr, "spike_clusters.npy"))::Vector{Int32}
 end
