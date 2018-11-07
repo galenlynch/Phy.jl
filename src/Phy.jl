@@ -26,19 +26,21 @@ export
     read_cluster_ids,
     read_cluster_waveforms,
     read_spike_ampl,
-    read_spiketimes,
+    read_spike_times,
     read_cluster_groups,
     read_ch_map,
+    remove_regions,
     spike_time_channels
 
 include("loaders.jl")
+include("util.jl")
 include("munging.jl")
 
 # Precompilation
 precompile(get_sp_time_best_ampl_by_level, (String,))
 precompile(read_cluster_groups, (String,))
 precompile(read_cluster_ids, (String,))
-precompile(read_spiketimes, (String,))
+precompile(read_spike_times, (String,))
 precompile(read_spike_ampl, (String,))
 precompile(read_cluster_waveforms, (String,))
 precompile(read_params, (String,))

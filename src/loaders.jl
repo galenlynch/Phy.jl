@@ -5,7 +5,7 @@ const NumpyTypes = Dict{String, DataType}(
 )
 
 function spike_time_channels(dirstr::AbstractString)
-    times = read_spiketimes(dirstr)
+    times = read_spike_times(dirstr)
     cluster_ids = read_cluster_ids(dirstr)
     cluster_waves = read_cluster_waveform(dirstr)
 end
@@ -61,12 +61,20 @@ function read_params(dirstr::AbstractString)
     end
 end
 
-function read_spiketimes(dirstr::AbstractString)
+function read_spike_times(dirstr::AbstractString)
     dropdims(npzread(joinpath(dirstr, "spike_times.npy")), dims = 2)::Vector{UInt64}
 end
 
 function read_spike_templates(dirstr::AbstractString)
     dropdims(npzread(joinpath(dirstr, "spike_templates.npy")), dims = 2)::Vector{UInt32}
+end
+
+function read_template_features(dirstr::AbstractString)
+    npzread(joinpath(dirstr, "template_features.npy"))::Matrix{Float32}
+end
+
+function read_template_feature_ind(dirstr::AbstractString)
+    npzread(joinpath(dirstr, "template_feature_ind.npy"))::Matrix{UInt32}
 end
 
 function read_cluster_ids(dirstr::AbstractString)
@@ -82,10 +90,14 @@ function read_spike_ampl(dirstr::AbstractString)
 end
 
 function read_cluster_groups(dirstr::AbstractString)
-    abspath = joinpath(dirstr, "cluster_groups.csv")
+    abspath = joinpath(dirstr, "cluster_groups.tsv")
     CSV.read(abspath, delim = '\t')::DataFrame
 end
 
 function read_ch_map(dirstr::AbstractString)
     npzread(joinpath(dirstr, "channel_map.npy"))
+end
+
+function read_pc_features(dirstr::AbstractString)
+    npzread(joinpath(dirstr, "pc_features.npy"))
 end
