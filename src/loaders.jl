@@ -90,7 +90,7 @@ function read_spike_ampl(dirstr::AbstractString)
 end
 
 function read_cluster_groups(dirstr::AbstractString)
-    abspath = joinpath(dirstr, "cluster_groups.tsv")
+    abspath = joinpath(dirstr, "cluster_group.tsv")
     CSV.read(abspath, delim = '\t')::DataFrame
 end
 

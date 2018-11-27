@@ -225,29 +225,44 @@ function copy_expand(
 end
 
 function split_joined_templates!(
-    spk_ids, spk_samples, split_id, recipient_ids, id_offset, overlap_samples
-)
+    spk_ids::AbstractVector{T},
+    spk_samples,
+    split_id,
+    overlapping_ids,
+    id_offset,
+    overlap_samples
+) where T<:Integer
     nspk = length(spk_ids)
-    nrecipient = length(recipient_ids)
-    new_ids = id_offset .+ (1:(nrecipient + 1))
-    new_spks = Vector{NTuple{2, Int}}(undef, nspk * (nrecipient - 1)) # Old index, new id
+    n_overlap = length(overlapping_ids)
+
+    new_id_occluded = id_offset
+    new_ids = Dict(
+        (old => id_offset + i for (i, old) in enumerate(overlapping_ids))
+    )
+
+    # Old index, new id
+    new_spks = Vector{NTuple{2, Int}}(undef, nspk * (n_overlap - 1))
     new_spk_no = 0
-    collisions = BitSet()
-    sizehint!(collisions, nrecipient)
+    collisions = Set{Tuple{Int, T}}()
+    sizehint!(collisions, n_overlap)
+
     for (i, id) in enumerate(spk_ids)
-        empty!(collisions)
         if id == split_id
-            j = i - 1
-            while j > 0 && spk_samples[i] - spk_samples[j] <= overlap_samples
-                add_collisions!(collisions, spk_ids[j], recipient_ids, nrecipient)
-                j -= 1
-            end
-            j = i + 1
-            while j < nspk && spk_samples[j] - spk_samples[i] <= overlap_samples
-                add_collisions!(collisions, spk_ids[j], recipient_ids, nrecipient)
-                j += 1
-            end
-            ok_ids = setdiff(1:nrecipient, collisions)
+            empty!(collisions)
+
+            detect_collisions!(
+                collisions,
+                spk_samples,
+                spk_ids,
+                overlapping_ids,
+                i,
+                overlap_samples,
+                n_overlap,
+                nspk
+            )
+
+            coll_ids = map(t -> t[2], collect(collisions))
+            ok_ids = setdiff(overlapping_ids, coll_ids)
             nok = length(ok_ids)
             if nok > 0
                 # Change the existing spike to the first new cluster id
@@ -257,10 +272,13 @@ function split_joined_templates!(
                     new_spk_no += 1
                     new_spks[new_spk_no] = (i, new_ids[ok_ids[extra_spk_no]])
                 end
+            else
+                spk_ids[i] = new_id_occluded
             end
         end
     end
     resize!(new_spks, new_spk_no)
+
     spk_ids, new_spks
 end
 
@@ -268,29 +286,151 @@ function split_joined_templates(spk_ids, args...)
     split_joined_templates!(copy(spk_ids), args...)
 end
 
-function add_collisions!(collisions, this_id, recipient_ids, n_recipient)
-    for i in 1:n_recipient
-        if this_id == recipient_ids[i]
-            push!(collisions, i)
+function detect_collisions!(
+    collisions::Set,
+    spk_samples::AbstractVector{<:Integer},
+    spk_ids::AbstractVector{<:Integer},
+    overlapping_ids::AbstractVector{<:Integer},
+    start_search_ndx::Integer,
+    overlap_samples::Integer,
+    n_overlap::Integer,
+    last_ndx::Integer,
+    first_ndx::Integer = 1
+)
+    # Check current spike
+    add_collisions!(
+        collisions,
+        spk_ids[start_search_ndx],
+        start_search_ndx,
+        overlapping_ids,
+        n_overlap
+    )
+
+    # Check preceding spikes
+    j = start_search_ndx - 1
+    while (
+        j >= first_ndx &&
+        spk_samples[start_search_ndx] - spk_samples[j] <= overlap_samples
+    )
+        add_collisions!(collisions, spk_ids[j], j, overlapping_ids, n_overlap)
+        j -= 1
+    end
+
+    # Check succeeding spikes
+    j = start_search_ndx + 1
+    while (
+        j <= last_ndx &&
+        spk_samples[j] - spk_samples[start_search_ndx] <= overlap_samples
+    )
+        add_collisions!(collisions, spk_ids[j], j, overlapping_ids, n_overlap)
+        j += 1
+    end
+
+    # Return the last spike within ov range
+    j - 1
+end
+
+function add_collisions!(collisions, this_id, pos, overlapping_ids, n_overlap)
+    for i in 1:n_overlap
+        if this_id == overlapping_ids[i]
+            push!(collisions, (pos, this_id))
         end
     end
     collisions
 end
 
-function find_overlap_templ(
-    dirstr::AbstractString,
-    clusterids::BitSet;
-    outfile = joinpath(dirstr, "spike_clusters.npy"),
-    force::Bool = false,
-    backup::Bool = true,
-    samps_to_overlap = 41
-)
-   isdir(dirstr) || throw(ArgumentError("$dirstr is not an accessible directory"))
-    if ! force && isfile(outfile)
-        throw(ArgumentError("File $outfile exists. Specify force = true to overwrite"))
-    end
-    params = read_params(dirstr)
-    spk_tmpl_ndx = read_spike_templates(dirstr)
-    spk_samples = read_spike_times(dirstr)
+function join_overlapping_templs!(
+    spk_ids::AbstractVector{T},
+    spk_samples,
+    overlap_ids,
+    id_offset,
+    preference_list = overlap_ids,
+    overlap_samples = 61
+) where T
+    n_spk = length(spk_ids)
+    n_overlap = length(overlap_ids)
+    new_id_merged = id_offset
+    new_ids_spilled = Dict(
+        (old => id_offset + i for (i, old) in enumerate(overlap_ids))
+    )
+    preference_lookup = Dict((id => i for (i, id) in enumerate(preference_list)))
+    collisions = Set{Tuple{Int, T}}()
+    sizehint!(collisions, n_overlap)
 
+    # Use a while loop to skip over processed spikes
+    i = 1
+    last_processed = 1
+    while i <= n_spk
+        if spk_ids[i] in overlap_ids
+            empty!(collisions)
+            # Find collisions, and skip over spikes that collided
+            last_processed = detect_collisions!(
+                collisions,
+                spk_samples,
+                spk_ids,
+                overlap_ids,
+                i,
+                overlap_samples,
+                n_overlap,
+                n_spk,
+                last_processed
+            )
+            i = last_processed + 1
+            n_collide = length(collisions)
+            if n_collide > 0
+                sorted_collisions = sort!(
+                    collect(collisions),
+                    by = (t -> preference_lookup[t[2]])
+                )
+
+                # Assign "sorted" output ID to the best spike
+                best_ndx = sorted_collisions[1][1]
+                spk_ids[best_ndx] = new_id_merged
+
+                # Assign spill-over ids to the other spikes
+                for j in 2:n_collide
+                    (other_ndx, other_id) = sorted_collisions[j]
+                    spk_ids[other_ndx] = new_ids_spilled[other_id]
+                end
+            end
+        else
+            i += 1
+        end
+    end
+    spk_ids
+end
+
+function spike_setdiff!(
+    spk_ids::AbstractVector{T},
+    spk_samples,
+    target_id,
+    overlap_ids,
+    id_offset,
+    overlap_samples = 61
+) where T
+    n_spk = length(spk_ids)
+    n_overlap = length(overlap_ids)
+    new_id_diff = id_offset
+    new_id_collided = id_offset + 1
+    collisions = Set{Tuple{Int, T}}()
+    sizehint!(collisions, n_overlap)
+
+    for (i, id) in enumerate(spk_ids)
+        if id == target_id
+            empty!(collisions)
+            # Find collisions, and skip over spikes that collided
+            detect_collisions!(
+                collisions,
+                spk_samples,
+                spk_ids,
+                overlap_ids,
+                i,
+                overlap_samples,
+                n_overlap,
+                n_spk,
+            )
+            spk_ids[i] = ifelse(isempty(collisions), new_id_diff, new_id_collided)
+        end
+    end
+    spk_ids
 end

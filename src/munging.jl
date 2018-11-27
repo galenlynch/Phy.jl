@@ -99,29 +99,37 @@ function sp_time_ampl_chan_cluster(
     sp_ampl::AbstractVector{S},
     templ_best_ampl::AbstractVector{T},
     templ_best_chan::AbstractVector,
-    sample_rate::Q
+    sample_rate::Q,
+    channel_disagreement = :mode
 ) where {Q, R, S, T}
     nsp = Compat.mapreduce(Compat.isequal(target_id), +, cluster_ids; init = 0)
     @compat times = Vector{div_type(Q, R)}(undef, nsp)
     @compat ampls = Vector{promote_type(S, T)}(undef, nsp)
-    last_best_chan = nothing
+    best_chans = Dict{Int, Int}()
     out_idx = 1
     for (i, idno) in enumerate(cluster_ids)
         if idno == target_id
             times[out_idx] = sp_times[i] / sample_rate
-            ampls[out_idx], best_chan = sp_ampl_chan(
+            ampls[out_idx], this_best_chan = sp_ampl_chan(
                 i, sp_templ_ids, sp_ampl, templ_best_ampl, templ_best_chan
             )
+            best_chans[this_best_chan] = get(best_chans, this_best_chan, 0) + 1
             out_idx += 1
-            if last_best_chan == nothing
-                last_best_chan = best_chan
-            elseif last_best_chan != best_chan
-                error("Best channels aren't the same!")
-            end
         end
     end
-    last_best_chan == nothing && error("Channels inconsistent")
-    SpikeSet(target_id, times, ampls, last_best_chan)
+    n_best_chan = length(best_chans)
+    n_best_chan == 0 && error("Did not find target id")
+    if channel_disagreement == :error
+        n_best_chan > 1 && error("Could not find a best channel")
+        best_chan_out = keys(best_chans)[1]
+    elseif channel_disagreement == :mode
+        kvs = collect(pairs(best_chans))
+        mode_idx = argmax([v for (_, v) in kvs])
+        best_chan_out = kvs[mode_idx][1]
+    else
+        error("Invalid channel_disagreement flag")
+    end
+    SpikeSet(target_id, times, ampls, best_chan_out)
 end
 
 function sp_ampl_chan(
