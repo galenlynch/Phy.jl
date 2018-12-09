@@ -19,6 +19,7 @@ export
     SpikeSet,
 
     # Functions
+    all_templ_max_ampl_ch,
     cluster_ids_all_levels,
     cluster_times_by_level,
     get_sp_time_best_ampl_by_level,
