@@ -55,49 +55,88 @@ function read_params(io::IOStream)
     )
 end
 
-function read_params(dirstr::AbstractString)
+function read_params(dirstr::AbstractString = pwd())
     open(joinpath(dirstr, "params.py"), "r") do io
         read_params(io)
     end
 end
 
-function read_spike_times(dirstr::AbstractString)
+"""
+    read_spike_times(dirstr::AbstractString = pwd()) -> Vector{UInt64}
+
+Read `spike_times.npy` - `[nSpikes, ]` `Vector{UInt64}` giving the spike time of
+each spike in samples. To convert to seconds, divide by sample_rate from
+`params.py`.
+"""
+function read_spike_times(dirstr::AbstractString = ped())
     dropdims(npzread(joinpath(dirstr, "spike_times.npy")), dims = 2)::Vector{UInt64}
 end
 
-function read_spike_templates(dirstr::AbstractString)
-    dropdims(npzread(joinpath(dirstr, "spike_templates.npy")), dims = 2)::Vector{UInt32}
+"""
+    read_spike_templates(dirstr::AbstractString = pwd()) -> Vector{UInt32}
+
+Read `spike_templates.npy` - containing `[nSpikes, ]` UInt32 vector specifying
+the identity of the template that was used to extract each spike.
+"""
+function read_spike_templates(dirstr::AbstractString = pwd())
+    dropdims(
+        npzread(joinpath(dirstr, "spike_templates.npy")), dims = 2
+    )::Vector{UInt32}
 end
 
-function read_template_features(dirstr::AbstractString)
+function read_template_features(dirstr::AbstractString = pwd())
     npzread(joinpath(dirstr, "template_features.npy"))::Matrix{Float32}
 end
 
-function read_template_feature_ind(dirstr::AbstractString)
+function read_template_feature_ind(dirstr::AbstractString = pwd())
     npzread(joinpath(dirstr, "template_feature_ind.npy"))::Matrix{UInt32}
 end
 
-function read_cluster_ids(dirstr::AbstractString)
+"""
+    read_cluster_ids(dirstr::AbstractString = pwd()) -> Vector{Int32}
+
+Read `spike_clusters.npy` - containing [nSpikes, ] `Vector{Int32}` giving the
+cluster identity of each spike.
+
+This file is optional and if not provided will
+be automatically created the first time you run the template gui, taking the
+same values as spike_templates.npy until you do any merging or splitting.
+"""
+function read_cluster_ids(dirstr::AbstractString = pwd())
     npzread(joinpath(dirstr, "spike_clusters.npy"))::Vector{Int32}
 end
 
-function read_cluster_waveforms(dirstr::AbstractString)
+"""
+    read_cluster_waveforms(dirstr::AbstractString = pwd()) -> Array{Float32, 3}
+
+Reads `templates.npy` - which contains a `Float32` 3d array
+`[nTemplates, nTimePoints, nTempChannels]` giving the template shapes on the
+channels given in `templates_ind.npy`. For kilosort data, `templates_ind.npy`
+is just `0:(n-1)` because the template is defined for all channels.
+"""
+function read_cluster_waveforms(dirstr::AbstractString = pwd())
     npzread(joinpath(dirstr, "templates.npy"))::Array{Float32, 3}
 end
 
-function read_spike_ampl(dirstr::AbstractString)
+"""
+    read_spike_ampl(dirstr::AbstractString = pwd()) -> Vector{Float64}
+
+Read `amplitudes.npy` - a `[nSpikes, ]` `Vector{Float32}` with the amplitude
+scaling factor that was applied to the template when extracting that spike.
+"""
+function read_spike_ampl(dirstr::AbstractString = pwd())
     dropdims(npzread(joinpath(dirstr, "amplitudes.npy")), dims = 2)::Vector{Float64}
 end
 
-function read_cluster_groups(dirstr::AbstractString)
+function read_cluster_groups(dirstr::AbstractString = pwd())
     abspath = joinpath(dirstr, "cluster_group.tsv")
     CSV.read(abspath, delim = '\t')::DataFrame
 end
 
-function read_ch_map(dirstr::AbstractString)
+function read_ch_map(dirstr::AbstractString = pwd())
     npzread(joinpath(dirstr, "channel_map.npy"))
 end
 
-function read_pc_features(dirstr::AbstractString)
+function read_pc_features(dirstr::AbstractString = pwd())
     npzread(joinpath(dirstr, "pc_features.npy"))
 end
