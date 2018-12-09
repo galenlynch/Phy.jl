@@ -36,7 +36,8 @@ export
     read_whitening_mat_inv,
     read_ch_map,
     remove_regions,
-    spike_time_channels
+    spike_time_channels,
+    templ_prewhite
 
 include("loaders.jl")
 include("util.jl")

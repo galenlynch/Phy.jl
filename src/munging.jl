@@ -172,3 +172,16 @@ function templ_max_ampl_ch(template::AbstractMatrix)
     max_ch = argmax(dropdims(ampls, dims = 1))
     ampls[max_ch], max_ch # best amplitude, and corresponding channel
 end
+
+function templ_prewhite(
+    templates::AbstractArray{<:Any, 3}, white_inv::AbstractMatrix
+)
+    orig_templates = similar(templates)
+    n_templ, n_basis, n_ch = size(templates)
+    for t_no = 1:n_templ
+        for b_no = 1:n_basis
+            orig_templates[t_no, b_no, :] = white_inv * templates[t_no, b_no, :]
+        end
+    end
+    orig_templates
+end
