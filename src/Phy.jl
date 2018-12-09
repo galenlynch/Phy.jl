@@ -32,6 +32,8 @@ export
     read_spike_templates,
     read_template_features,
     read_template_feature_ind,
+    read_whitening_mat,
+    read_whitening_mat_inv,
     read_ch_map,
     remove_regions,
     spike_time_channels

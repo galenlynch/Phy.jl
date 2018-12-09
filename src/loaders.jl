@@ -140,3 +140,23 @@ end
 function read_pc_features(dirstr::AbstractString = pwd())
     npzread(joinpath(dirstr, "pc_features.npy"))
 end
+
+"""
+    whitening_mat(dirstr::AbstractString = pwd()) -> Matrix{Float32}
+
+Reads `whitening_mat.npy` - which contains matrix `[nChannels, nChannels]`
+whitening matrix applied to the data during automatic spike sorting.
+"""
+function read_whitening_mat(dirstr::AbstractString = pwd())
+    npzread(joinpath(dirstr, "whitening_mat.npy"))::Matrix{Float32}
+end
+
+"""
+    whitening_mat_inv(dirstr::AbstractString = pwd()) -> Matrix{Float32}
+
+Reads `whitening_mat_inv.npy` - which contains matrix `[nChannels, nChannels]`
+that is inverse of the whitening matrix applied during spike sorting.
+"""
+function read_whitening_mat_inv(dirstr::AbstractString = pwd())
+    npzread(joinpath(dirstr, "whitening_mat_inv.npy"))::Matrix{Float32}
+end
