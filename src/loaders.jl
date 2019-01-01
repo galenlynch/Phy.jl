@@ -68,8 +68,14 @@ Read `spike_times.npy` - `[nSpikes, ]` `Vector{UInt64}` giving the spike time of
 each spike in samples. To convert to seconds, divide by sample_rate from
 `params.py`.
 """
-function read_spike_times(dirstr::AbstractString = ped())
+function read_spike_times(dirstr::AbstractString = pwd())
     dropdims(npzread(joinpath(dirstr, "spike_times.npy")), dims = 2)::Vector{UInt64}
+end
+
+function write_spike_times(
+    spike_samps::AbstractVector{UInt64}, dirstr::AbstractString = pwd()
+)
+    npzwrite(joinpath(dirstr, "spike_times.npy"), reshape(spike_samps, :, 1))
 end
 
 """
@@ -84,14 +90,28 @@ function read_spike_templates(dirstr::AbstractString = pwd())
     )::Vector{UInt32}
 end
 
+function write_spike_templates(
+    spk_templ::AbstractVector{UInt32}, dirstr::AbstractString = pwd()
+)
+    npzwrite(joinpath(dirstr, "spike_templates.npy"), reshape(spk_templ, :, 1))
+end
+
 function read_template_features(dirstr::AbstractString = pwd())
     npzread(joinpath(dirstr, "template_features.npy"))::Matrix{Float32}
 end
+
+function write_template_features(
+    templ_feat::AbstractMatrix{Float32}, dirstr::AbstractString = pwd()
+)
+    npzwrite(joinpath(dirstr, "template_features.npy"), templ_feat)
+end
+
 
 function read_template_feature_ind(dirstr::AbstractString = pwd())
     npzread(joinpath(dirstr, "template_feature_ind.npy"))::Matrix{UInt32}
 end
 
+cluster_filename(dirstr = pwd()) = joinpath(dirstr, "spike_clusters.npy")
 """
     read_cluster_ids(dirstr::AbstractString = pwd()) -> Vector{Int32}
 
@@ -103,7 +123,19 @@ be automatically created the first time you run the template gui, taking the
 same values as spike_templates.npy until you do any merging or splitting.
 """
 function read_cluster_ids(dirstr::AbstractString = pwd())
-    npzread(joinpath(dirstr, "spike_clusters.npy"))::Vector{Int32}
+    raw_arr = npzread(cluster_filename(dirstr))
+    process_cluster_ids(raw_arr)::Vector{Int32}
+end
+
+process_cluster_ids(a::Vector{Int32}) = a
+process_cluster_ids(a::Vector{UInt32}) = convert(Vector{Int32}, a)
+process_cluster_ids(a::Matrix) = process_cluster_ids(dropdims(a, dims = 2))
+
+
+function write_cluster_ids(
+    spk_ids::AbstractVector{Int32}, dirstr::AbstractString = pwd()
+)
+    npzwrite(cluster_filename(dirstr), reshape(spk_ids, :, 1))
 end
 
 """
@@ -128,6 +160,10 @@ function read_spike_ampl(dirstr::AbstractString = pwd())
     dropdims(npzread(joinpath(dirstr, "amplitudes.npy")), dims = 2)::Vector{Float64}
 end
 
+function write_spike_ampl(ampl::AbstractVector{Float64}, dirstr::AbstractString = pwd())
+    npzwrite(joinpath(dirstr, "amplitudes.npy"), reshape(ampl, :, 1))
+end
+
 function read_cluster_groups(dirstr::AbstractString = pwd())
     abspath = joinpath(dirstr, "cluster_group.tsv")
     CSV.read(abspath, delim = '\t')::DataFrame
@@ -139,6 +175,10 @@ end
 
 function read_pc_features(dirstr::AbstractString = pwd())
     npzread(joinpath(dirstr, "pc_features.npy"))
+end
+
+function write_pc_features(pc_feat, dirstr::AbstractString = pwd())
+    npzwrite(joinpath(dirstr, "pc_features.npy"), pc_feat)
 end
 
 """

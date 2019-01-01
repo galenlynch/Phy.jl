@@ -5,6 +5,7 @@ function get_sp_time_best_ampl_by_level(searchdir::AbstractString)
     sp_times = read_spike_times(searchdir)
     sp_ampls = read_spike_ampl(searchdir)
     wavs = read_cluster_waveforms(searchdir)
+    white_inv = read_whitening_mat_inv(searchdir)
     params = read_params(searchdir)
     if params == nothing
         return nothing
@@ -16,6 +17,7 @@ function get_sp_time_best_ampl_by_level(searchdir::AbstractString)
             sp_times,
             sp_ampls,
             wavs,
+            white_inv,
             params.sample_rate
         )
     end
@@ -35,17 +37,19 @@ function get_sp_time_best_ampl_by_level(
     sp_times::AbstractVector{<:Integer},
     sp_ampl::AbstractVector{<:Number},
     wavs::AbstractArray{<:Number, 3},
-    sample_rate::Number
+    white_inv::AbstractMatrix{<:Real},
+    sample_rate::Number,
+    spk_scale = 0.195
 )
-    best_ampl, best_ampl_chan = all_templ_max_ampl_ch(wavs)
+    best_ampl, best_ampl_chan = total_spike_amplitudes(
+        sp_templ_ids, sp_ampl, wavs, white_inv, spk_scale
+    )
     good_ids = cluster_ids_by_level(cluster_groups, "good")
     mua_ids = cluster_ids_by_level(cluster_groups, "mua")
     good_spikesets = get_sp_time_ampl_chan_group(
         good_ids,
         cluster_ids,
-        sp_templ_ids,
         sp_times,
-        sp_ampl,
         best_ampl,
         best_ampl_chan,
         sample_rate
@@ -53,9 +57,7 @@ function get_sp_time_best_ampl_by_level(
     mua_spikesets = get_sp_time_ampl_chan_group(
         mua_ids,
         cluster_ids,
-        sp_templ_ids,
         sp_times,
-        sp_ampl,
         best_ampl,
         best_ampl_chan,
         sample_rate
@@ -66,25 +68,21 @@ end
 function get_sp_time_ampl_chan_group(
     target_ids::AbstractVector,
     cluster_ids::AbstractVector,
-    sp_templ_ids::AbstractVector{<:Integer},
     sp_times::AbstractVector,
-    sp_ampl::AbstractVector{A},
-    templ_best_ampl::AbstractVector{B},
-    templ_best_chan::AbstractVector{C},
+    best_ampl::AbstractVector{B},
+    best_chan::AbstractVector{C},
     sample_rate::T
 ) where {A<:Number, B<:Number, C<:Number, T<:Number}
     S = div_type(T)
     nid = length(target_ids)
-    @compat spikesets = Vector{SpikeSet}(undef, nid)
+    spikesets = Vector{SpikeSet}(undef, nid)
     for (i, id) in enumerate(target_ids)
         spikesets[i] = sp_time_ampl_chan_cluster(
             id,
             cluster_ids,
-            sp_templ_ids,
             sp_times,
-            sp_ampl,
-            templ_best_ampl,
-            templ_best_chan,
+            best_ampl,
+            best_chan,
             sample_rate
         )
     end
@@ -94,54 +92,40 @@ end
 function sp_time_ampl_chan_cluster(
     target_id::Integer,
     cluster_ids::AbstractVector,
-    sp_templ_ids::AbstractVector{<:Integer},
     sp_times::AbstractVector{R},
-    sp_ampl::AbstractVector{S},
-    templ_best_ampl::AbstractVector{T},
-    templ_best_chan::AbstractVector,
+    best_ampls::AbstractVector{T},
+    best_chans::AbstractVector,
     sample_rate::Q,
     channel_disagreement = :mode
-) where {Q, R, S, T}
-    nsp = Compat.mapreduce(Compat.isequal(target_id), +, cluster_ids; init = 0)
-    @compat times = Vector{div_type(Q, R)}(undef, nsp)
-    @compat ampls = Vector{promote_type(S, T)}(undef, nsp)
-    best_chans = Dict{Int, Int}()
+) where {Q, R, T}
+    nsp = mapreduce(isequal(target_id), +, cluster_ids; init = 0)
+    times = Vector{div_type(Q, R)}(undef, nsp)
+    ampls = Vector{T}(undef, nsp)
+    best_chans_vote = Dict{Int, Int}()
     out_idx = 1
     for (i, idno) in enumerate(cluster_ids)
         if idno == target_id
             times[out_idx] = sp_times[i] / sample_rate
-            ampls[out_idx], this_best_chan = sp_ampl_chan(
-                i, sp_templ_ids, sp_ampl, templ_best_ampl, templ_best_chan
-            )
-            best_chans[this_best_chan] = get(best_chans, this_best_chan, 0) + 1
+            ampls[out_idx] = best_ampls[i]
+            this_best_chan = best_chans[i]
+            best_chans_vote[this_best_chan] =
+                get(best_chans_vote, this_best_chan, 0) + 1
             out_idx += 1
         end
     end
-    n_best_chan = length(best_chans)
+    n_best_chan = length(best_chans_vote)
     n_best_chan == 0 && error("Did not find target id")
     if channel_disagreement == :error
         n_best_chan > 1 && error("Could not find a best channel")
-        best_chan_out = keys(best_chans)[1]
+        best_chan_out = keys(best_chans_vote)[1]
     elseif channel_disagreement == :mode
-        kvs = collect(pairs(best_chans))
+        kvs = collect(pairs(best_chans_vote))
         mode_idx = argmax([v for (_, v) in kvs])
         best_chan_out = kvs[mode_idx][1]
     else
         error("Invalid channel_disagreement flag")
     end
     SpikeSet(target_id, times, ampls, best_chan_out)
-end
-
-function sp_ampl_chan(
-    sp_idx::Integer,
-    sp_templ_ids::AbstractVector{<:Integer},
-    sp_ampl::AbstractVector{<:Real},
-    templ_best_ampl::AbstractVector{<:Real},
-    templ_best_chan::AbstractVector{<:Integer}
-)
-    templ_idx = sp_templ_ids[sp_idx] + 1
-    ampl = templ_best_ampl[templ_idx] * sp_ampl[sp_idx]
-    ampl, templ_best_chan[templ_idx]
 end
 
 function cluster_ids_all_levels(df::DataFrame)
@@ -157,8 +141,8 @@ end
 
 function all_templ_max_ampl_ch(templates::AbstractArray{T, 3}) where T
     nt = size(templates, 1)
-    @compat ampls = Vector{T}(undef, nt)
-    @compat chs = Vector{Int}(undef, nt)
+    ampls = Vector{T}(undef, nt)
+    chs = Vector{Int}(undef, nt)
     for tno = 1:nt
         a, c = templ_max_ampl_ch(view(templates, tno, :, :))
         ampls[tno], chs[tno] = a, c

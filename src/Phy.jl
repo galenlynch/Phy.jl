@@ -23,6 +23,7 @@ export
     cluster_ids_all_levels,
     cluster_times_by_level,
     get_sp_time_best_ampl_by_level,
+    overlap_filter!,
     read_params,
     read_pc_features,
     read_cluster_ids,
@@ -36,9 +37,14 @@ export
     read_whitening_mat,
     read_whitening_mat_inv,
     read_ch_map,
-    remove_regions,
+    joined_templates_npy_files,
+    join_overlapping_templs,
+    join_overlapping_templs!,
+    join_overlapping_templs_dir!,
+    remove_regions!,
     spike_time_channels,
-    templ_prewhite
+    templ_prewhite,
+    total_spike_amplitudes
 
 include("loaders.jl")
 include("util.jl")
