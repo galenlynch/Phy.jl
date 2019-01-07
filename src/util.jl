@@ -564,15 +564,15 @@ function total_spike_amplitudes(
     template_amps .*= spk_scale
     # Convert to 1-based indexing
     template_ndx = template_ndx_raw .+ 1
-    net_amplitudes = spk_templ_scale .* template_amps[template_ndx] 
+    net_amplitudes = spk_templ_scale .* template_amps[template_ndx]
     best_chans = best_templ_chans[template_ndx]
     net_amplitudes, best_chans
 end
 
-function total_spike_amplitude(dirstr::AbstractString = pwd(), args...)
+function total_spike_amplitudes(dirstr::AbstractString = pwd(), args...)
     white_inv = read_whitening_mat_inv(dirstr)
     whitened_templates = read_cluster_waveforms(dirstr)
-    template_ndx = read_spike_templates(dirstr) 
+    template_ndx = read_spike_templates(dirstr)
     spk_templ_scale = read_spike_ampl(dirstr)
     total_spike_amplitudes(
         template_ndx, spk_templ_scale, whitened_templates, white_inv, args...
