@@ -42,6 +42,8 @@ export
     join_overlapping_templs!,
     join_overlapping_templs_dir!,
     remove_regions!,
+    spike_setdiff!,
+    spike_setdiff_dir!,
     spike_time_channels,
     templ_prewhite,
     total_spike_amplitudes

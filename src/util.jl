@@ -229,6 +229,7 @@ function copy_expand(
     new
 end
 
+"First new ID is occluded, then next set is for each overlapping ID"
 function split_joined_templates!(
     spk_ids::AbstractVector{T},
     spk_samples,
@@ -478,6 +479,18 @@ function spike_setdiff!(
         end
     end
     spk_ids
+end
+
+function spike_setdiff_dir!(
+    target_id,
+    overlap_ids,
+    dirstr = pwd();
+    overlap_samples = 61
+)
+    spk_ids = read_cluster_ids(dirstr)
+    spk_samples = read_spike_times(dirstr)
+    spike_setdiff!(spk_ids, spk_samples, target_id, overlap_ids, overlap_samples)
+    write_cluster_ids(spk_ids, dirstr)
 end
 
 function overlap_filter!(
