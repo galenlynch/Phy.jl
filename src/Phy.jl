@@ -1,7 +1,7 @@
 __precompile__()
 module Phy
 
-using Compat, NPZ, CSV, Missings, DataFrames, GLUtilities
+using Compat, NPZ, CSV, Missings, DataFrames, GLUtilities, GLEphys
 
 @static if VERSION >= v"0.7.0-DEV.2575"
 else
@@ -16,7 +16,6 @@ end
 export
     # Types
     PhyParams,
-    SpikeSet,
 
     # Functions
     all_templ_max_ampl_ch,

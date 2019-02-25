@@ -23,13 +23,6 @@ function get_sp_time_best_ampl_by_level(searchdir::AbstractString)
     end
 end
 
-struct SpikeSet
-    id::Int
-    times::Vector{Float64}
-    amplitudes::Vector{Float64}
-    spike_channel::Int
-end
-
 function get_sp_time_best_ampl_by_level(
     cluster_groups::DataFrame,
     cluster_ids::AbstractVector{<:Integer},
