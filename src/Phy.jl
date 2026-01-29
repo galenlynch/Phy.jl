@@ -7,9 +7,7 @@ using Compat, NPZ, CSV, Missings, DataFrames, GLUtilities, GLEphys
 else
     dropdims(
         X;
-        dims = throw(
-            UndefKeywordError("dropdims: keyword argument dims not assigned")
-        )
+        dims = throw(UndefKeywordError("dropdims: keyword argument dims not assigned")),
     ) = squeeze(X, dims)
 end
 
@@ -61,6 +59,6 @@ precompile(read_cluster_waveforms, (String,))
 precompile(read_params, (String,))
 precompile(
     get_sp_time_best_ampl_by_level,
-    (DataFrame, Vector{Int32}, Vector{UInt64}, Vector{Float64}, Array{Float32, 3}, Float64)
+    (DataFrame, Vector{Int32}, Vector{UInt64}, Vector{Float64}, Array{Float32,3}, Float64),
 )
 end # module
