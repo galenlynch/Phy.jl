@@ -1,7 +1,7 @@
-# Phy
+# Phy [![Stable](https://img.shields.io/badge/docs-stable-blue.svg)](https://galenlynch.github.io/Phy.jl/stable/) [![Dev](https://img.shields.io/badge/docs-dev-blue.svg)](https://galenlynch.github.io/Phy.jl/dev/) [![Build Status](https://github.com/galenlynch/Phy.jl/actions/workflows/CI.yml/badge.svg?branch=main)](https://github.com/galenlynch/Phy.jl/actions/workflows/CI.yml?query=branch%3Amain) [![Coverage](https://codecov.io/gh/galenlynch/Phy.jl/branch/main/graph/badge.svg)](https://codecov.io/gh/galenlynch/Phy.jl)
 
-[![Build Status](https://travis-ci.org/galenlynch/Phy.jl.svg?branch=master)](https://travis-ci.org/galenlynch/Phy.jl)
+Interface for loading Phy spike sorting results.
 
-[![Coverage Status](https://coveralls.io/repos/galenlynch/Phy.jl/badge.svg?branch=master&service=github)](https://coveralls.io/github/galenlynch/Phy.jl?branch=master)
+## Citing
 
-[![codecov.io](http://codecov.io/github/galenlynch/Phy.jl/coverage.svg?branch=master)](http://codecov.io/github/galenlynch/Phy.jl?branch=master)
+See [`CITATION.bib`](CITATION.bib) for the relevant reference(s).

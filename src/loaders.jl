@@ -1,8 +1,6 @@
 const statement_r = r"^\s*([^=\s]+)\s*=\s*(.*)$"
 
-const NumpyTypes = Dict{String, DataType}(
-    "int16" => Int16
-)
+const NumpyTypes = Dict{String,DataType}("int16" => Int16)
 
 function spike_time_channels(dirstr::AbstractString)
     times = read_spike_times(dirstr)
@@ -21,7 +19,7 @@ end
 
 "read params.py file, return PhyParams struct, or missing if failed to parse file"
 function read_params(io::IOStream)
-    @compat str_els = Vector{String}(undef, 6)
+    str_els = Vector{String}(undef, 6)
 
     # Read lines from file, extracting assignment values
     elcnt = 0
@@ -45,14 +43,7 @@ function read_params(io::IOStream)
     sample_rate = parse(Float64, str_els[5])
     hp_filtered, _ = NPZ.parsebool(str_els[6])
 
-    return PhyParams(
-        String(dat_path),
-        nchan,
-        dtype,
-        offset,
-        sample_rate,
-        hp_filtered
-    )
+    return PhyParams(String(dat_path), nchan, dtype, offset, sample_rate, hp_filtered)
 end
 
 function read_params(dirstr::AbstractString = pwd())
@@ -73,7 +64,8 @@ function read_spike_times(dirstr::AbstractString = pwd())
 end
 
 function write_spike_times(
-    spike_samps::AbstractVector{UInt64}, dirstr::AbstractString = pwd()
+    spike_samps::AbstractVector{UInt64},
+    dirstr::AbstractString = pwd(),
 )
     npzwrite(joinpath(dirstr, "spike_times.npy"), reshape(spike_samps, :, 1))
 end
@@ -85,13 +77,12 @@ Read `spike_templates.npy` - containing `[nSpikes, ]` UInt32 vector specifying
 the identity of the template that was used to extract each spike.
 """
 function read_spike_templates(dirstr::AbstractString = pwd())
-    dropdims(
-        npzread(joinpath(dirstr, "spike_templates.npy")), dims = 2
-    )::Vector{UInt32}
+    dropdims(npzread(joinpath(dirstr, "spike_templates.npy")), dims = 2)::Vector{UInt32}
 end
 
 function write_spike_templates(
-    spk_templ::AbstractVector{UInt32}, dirstr::AbstractString = pwd()
+    spk_templ::AbstractVector{UInt32},
+    dirstr::AbstractString = pwd(),
 )
     npzwrite(joinpath(dirstr, "spike_templates.npy"), reshape(spk_templ, :, 1))
 end
@@ -101,7 +92,8 @@ function read_template_features(dirstr::AbstractString = pwd())
 end
 
 function write_template_features(
-    templ_feat::AbstractMatrix{Float32}, dirstr::AbstractString = pwd()
+    templ_feat::AbstractMatrix{Float32},
+    dirstr::AbstractString = pwd(),
 )
     npzwrite(joinpath(dirstr, "template_features.npy"), templ_feat)
 end
@@ -132,9 +124,7 @@ process_cluster_ids(a::Vector{UInt32}) = convert(Vector{Int32}, a)
 process_cluster_ids(a::Matrix) = process_cluster_ids(dropdims(a, dims = 2))
 
 
-function write_cluster_ids(
-    spk_ids::AbstractVector{Int32}, dirstr::AbstractString = pwd()
-)
+function write_cluster_ids(spk_ids::AbstractVector{Int32}, dirstr::AbstractString = pwd())
     npzwrite(cluster_filename(dirstr), reshape(spk_ids, :, 1))
 end
 
@@ -147,7 +137,7 @@ channels given in `templates_ind.npy`. For kilosort data, `templates_ind.npy`
 is just `0:(n-1)` because the template is defined for all channels.
 """
 function read_cluster_waveforms(dirstr::AbstractString = pwd())
-    npzread(joinpath(dirstr, "templates.npy"))::Array{Float32, 3}
+    npzread(joinpath(dirstr, "templates.npy"))::Array{Float32,3}
 end
 
 """
@@ -166,7 +156,7 @@ end
 
 function read_cluster_groups(dirstr::AbstractString = pwd())
     abspath = joinpath(dirstr, "cluster_group.tsv")
-    CSV.read(abspath, delim = '\t')::DataFrame
+    CSV.read(abspath, DataFrame; delim = '\t')
 end
 
 function read_ch_map(dirstr::AbstractString = pwd())

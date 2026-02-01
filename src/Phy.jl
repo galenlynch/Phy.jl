@@ -1,17 +1,10 @@
-__precompile__()
 module Phy
 
-using Compat, NPZ, CSV, Missings, DataFrames, GLUtilities, GLEphys
-
-@static if VERSION >= v"0.7.0-DEV.2575"
-else
-    dropdims(
-        X;
-        dims = throw(
-            UndefKeywordError("dropdims: keyword argument dims not assigned")
-        )
-    ) = squeeze(X, dims)
-end
+using CSV: CSV
+using DataFrames: DataFrames, DataFrame, disallowmissing
+using GLEphys: GLEphys, SpikeSet
+using SignalIndices: absdiff, div_type, n_ndx, ndx_offset, ndx_to_t
+using NPZ: NPZ, npzread, npzwrite
 
 export
     # Types
@@ -51,16 +44,4 @@ include("loaders.jl")
 include("util.jl")
 include("munging.jl")
 
-# Precompilation
-precompile(get_sp_time_best_ampl_by_level, (String,))
-precompile(read_cluster_groups, (String,))
-precompile(read_cluster_ids, (String,))
-precompile(read_spike_times, (String,))
-precompile(read_spike_ampl, (String,))
-precompile(read_cluster_waveforms, (String,))
-precompile(read_params, (String,))
-precompile(
-    get_sp_time_best_ampl_by_level,
-    (DataFrame, Vector{Int32}, Vector{UInt64}, Vector{Float64}, Array{Float32, 3}, Float64)
-)
 end # module

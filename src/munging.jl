@@ -18,7 +18,7 @@ function get_sp_time_best_ampl_by_level(searchdir::AbstractString)
             sp_ampls,
             wavs,
             white_inv,
-            params.sample_rate
+            params.sample_rate,
         )
     end
 end
@@ -29,14 +29,13 @@ function get_sp_time_best_ampl_by_level(
     sp_templ_ids::AbstractVector{<:Integer},
     sp_times::AbstractVector{<:Integer},
     sp_ampl::AbstractVector{<:Number},
-    wavs::AbstractArray{<:Number, 3},
+    wavs::AbstractArray{<:Number,3},
     white_inv::AbstractMatrix{<:Real},
     sample_rate::Number,
-    spk_scale = 0.195
+    spk_scale = 0.195,
 )
-    best_ampl, best_ampl_chan = total_spike_amplitudes(
-        sp_templ_ids, sp_ampl, wavs, white_inv, spk_scale
-    )
+    best_ampl, best_ampl_chan =
+        total_spike_amplitudes(sp_templ_ids, sp_ampl, wavs, white_inv, spk_scale)
     good_ids = cluster_ids_by_level(cluster_groups, "good")
     mua_ids = cluster_ids_by_level(cluster_groups, "mua")
     good_spikesets = get_sp_time_ampl_chan_group(
@@ -45,7 +44,7 @@ function get_sp_time_best_ampl_by_level(
         sp_times,
         best_ampl,
         best_ampl_chan,
-        sample_rate
+        sample_rate,
     )
     mua_spikesets = get_sp_time_ampl_chan_group(
         mua_ids,
@@ -53,7 +52,7 @@ function get_sp_time_best_ampl_by_level(
         sp_times,
         best_ampl,
         best_ampl_chan,
-        sample_rate
+        sample_rate,
     )
     return good_spikesets, mua_spikesets
 end
@@ -64,8 +63,8 @@ function get_sp_time_ampl_chan_group(
     sp_times::AbstractVector,
     best_ampl::AbstractVector{B},
     best_chan::AbstractVector{C},
-    sample_rate::T
-) where {A<:Number, B<:Number, C<:Number, T<:Number}
+    sample_rate::T,
+) where {B<:Number,C<:Number,T<:Number}
     S = div_type(T)
     nid = length(target_ids)
     spikesets = Vector{SpikeSet}(undef, nid)
@@ -76,7 +75,7 @@ function get_sp_time_ampl_chan_group(
             sp_times,
             best_ampl,
             best_chan,
-            sample_rate
+            sample_rate,
         )
     end
     spikesets
@@ -89,20 +88,19 @@ function sp_time_ampl_chan_cluster(
     best_ampls::AbstractVector{T},
     best_chans::AbstractVector,
     sample_rate::Q,
-    channel_disagreement = :mode
-) where {Q, R, T}
+    channel_disagreement = :mode,
+) where {Q,R,T}
     nsp = mapreduce(isequal(target_id), +, cluster_ids; init = 0)
     times = Vector{div_type(Q, R)}(undef, nsp)
     ampls = Vector{T}(undef, nsp)
-    best_chans_vote = Dict{Int, Int}()
+    best_chans_vote = Dict{Int,Int}()
     out_idx = 1
     for (i, idno) in enumerate(cluster_ids)
         if idno == target_id
             times[out_idx] = sp_times[i] / sample_rate
             ampls[out_idx] = best_ampls[i]
             this_best_chan = best_chans[i]
-            best_chans_vote[this_best_chan] =
-                get(best_chans_vote, this_best_chan, 0) + 1
+            best_chans_vote[this_best_chan] = get(best_chans_vote, this_best_chan, 0) + 1
             out_idx += 1
         end
     end
@@ -129,30 +127,27 @@ function cluster_ids_all_levels(df::DataFrame)
 end
 
 function cluster_ids_by_level(df::DataFrame, level::String = "good")
-    disallowmissing(df[:cluster_id][df[:group] .== level])::Vector{Int}
+    disallowmissing(df[!, :cluster_id][df[!, :group] .== level])::Vector{Int}
 end
 
-function all_templ_max_ampl_ch(templates::AbstractArray{T, 3}) where T
+function all_templ_max_ampl_ch(templates::AbstractArray{T,3}) where {T}
     nt = size(templates, 1)
     ampls = Vector{T}(undef, nt)
     chs = Vector{Int}(undef, nt)
     for tno = 1:nt
-        a, c = templ_max_ampl_ch(view(templates, tno, :, :))
+        a, c = templ_max_ampl_ch(view(templates,tno,:,:))
         ampls[tno], chs[tno] = a, c
     end
     ampls, chs
 end
 
 function templ_max_ampl_ch(template::AbstractMatrix)
-    ampls = Compat.maximum(template, dims = 1) -
-        Compat.minimum(template, dims = 1) # ampl for each channel
+    ampls = maximum(template, dims = 1) - minimum(template, dims = 1) # ampl for each channel
     max_ch = argmax(dropdims(ampls, dims = 1))
     ampls[max_ch], max_ch # best amplitude, and corresponding channel
 end
 
-function templ_prewhite(
-    templates::AbstractArray{<:Any, 3}, white_inv::AbstractMatrix
-)
+function templ_prewhite(templates::AbstractArray{<:Any,3}, white_inv::AbstractMatrix)
     orig_templates = similar(templates)
     n_templ, n_basis, n_ch = size(templates)
     for t_no = 1:n_templ
